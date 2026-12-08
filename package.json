@@ -138,7 +138,7 @@
     "hono": "4.13.16",
     "@humanfs/node": "0.16.8",
     "@opentelemetry/core": "2.8.0",
-    "websocket-driver": "0.7.5",
+    "websocket-driver": "0.8.0",
     "ws": "8.21.0",
     "zod": "4.6.6"
   },
