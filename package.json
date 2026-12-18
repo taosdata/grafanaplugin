@@ -130,7 +130,7 @@
     "uuid": "11.1.1",
     "wrap-ansi": "7.0.0",
     "follow-redirects": "1.16.2",
-    "protobufjs": "7.6.5",
+    "protobufjs": "7.6.6",
     "@protobufjs/utf8": "1.1.1",
     "protocol-buffers-schema": "3.6.1",
     "cosmiconfig/yaml": "1.10.3",
