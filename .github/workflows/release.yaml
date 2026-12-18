@@ -19,10 +19,19 @@ on:
   push:
     tags:
       - "v*.*.*" # Run workflow on version tags, e.g. v1.0.0.
+  # Manual dry run: build, sign and package everything, but do not create a
+  # release or upload to the official site.
+  workflow_dispatch:
+
+env:
+  # Platforms with a prebuilt backend binary, matching `mage buildAll` and scripts/package.sh.
+  PLATFORMS: darwin/amd64 darwin/arm64 linux/amd64 linux/arm linux/arm64 windows/amd64
 
 jobs:
   release:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write # softprops/action-gh-release creates the release and uploads the assets
     outputs:
       archive: ${{ steps.metadata.outputs.archive }}
       archive-checksum: ${{ steps.metadata.outputs.archive-checksum }}
@@ -70,8 +79,8 @@ jobs:
           steps.cache-yarn-cache.outputs.cache-hit != 'true' ||
           steps.cache-node-modules.outputs.cache-hit != 'true'
 
-      - name: Build and test frontend
-        run: yarn build && yarn build:prod
+      - name: Build frontend
+        run: yarn build
 
       - name: Check for backend
         id: check-for-backend
@@ -94,11 +103,6 @@ jobs:
         with:
           version: latest
           args: buildAll
-
-      - name: Sign plugin
-        run: yarn sign
-        env:
-          GRAFANA_API_KEY: ${{ secrets.GRAFANA_API_KEY }} # Requires a Grafana API key from Grafana.com.
 
       - name: Get plugin metadata
         id: metadata
@@ -126,15 +130,41 @@ jobs:
           echo "path=release_notes.md"  >> $GITHUB_OUTPUT
 
       - name: Check package version
+        if: startsWith(github.ref, 'refs/tags/')
         run: if [[ "${{ steps.metadata.outputs.github-tag }}" != "v${{ steps.metadata.outputs.plugin-version }}"* ]]; then printf "\033[0;31mPlugin version doesn't match tag name\033[0m\n"; exit 1; fi
 
+      # Package the plugin once with all platform binaries (used by grafana.com,
+      # the official site and `GF_INSTALL_PLUGINS`) and once per platform, where a
+      # package only carries the backend binary it needs, so the download is small.
+      # Every package is signed on its own staged directory, because MANIFEST.txt
+      # has to list the checksums of the files actually shipped in the archive.
       - name: Package plugin
         id: package-plugin
+        env:
+          GRAFANA_API_KEY: ${{ secrets.GRAFANA_API_KEY }} # Requires a Grafana API key from Grafana.com.
         run: |
-          mv dist ${{ steps.metadata.outputs.plugin-id }}
-          zip ${{ steps.metadata.outputs.archive }} ${{ steps.metadata.outputs.plugin-id }} -r
+          set -e
+          version=${{ steps.metadata.outputs.plugin-version }}
+          id=${{ steps.metadata.outputs.plugin-id }}
+
+          # all platforms
+          SIGN_PLUGIN=1 scripts/package.sh
           md5sum ${{ steps.metadata.outputs.archive }} > ${{ steps.metadata.outputs.archive-checksum }}
           echo "checksum=$(cat ./${{ steps.metadata.outputs.archive-checksum }} | cut -d' ' -f1)" >> $GITHUB_OUTPUT
+
+          # one package per platform
+          for platform in $PLATFORMS; do
+            os=${platform%/*}
+            arch=${platform#*/}
+            SIGN_PLUGIN=1 scripts/package.sh "$os" "$arch"
+            md5sum "${id}-${version}-${os}-${arch}.zip" > "${id}-${version}-${os}-${arch}.zip.md5"
+          done
+
+          # staging directory left over by scripts/package.sh
+          rm -rf "${id}"
+
+          sha256sum *.zip > checksums.txt
+          cat checksums.txt
 
       # - name: Lint plugin
       #   run: |
@@ -145,65 +175,36 @@ jobs:
       #     plugincheck ${{ steps.metadata.outputs.archive }}
 
       - name: Create release
-        id: create_release
-        uses: actions/create-release@v1
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ github.ref }}
-          release_name: Release ${{ github.ref }}
+          tag_name: ${{ github.ref_name }}
+          name: Release ${{ github.ref_name }}
           body_path: ${{ steps.changelog.outputs.path }}
+          files: |
+            *.zip
+            *.zip.md5
+            checksums.txt
+            src/dashboards/TDinsightV3.json
+            src/dashboards/TDinsight.sh
 
-      - name: Add plugin to release
-        id: upload-plugin-asset
-        uses: actions/upload-release-asset@v1
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Upload packages for dry run
+        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+        uses: actions/upload-artifact@v4
         with:
-          upload_url: ${{ steps.create_release.outputs.upload_url }}
-          asset_path: ./${{ steps.metadata.outputs.archive }}
-          asset_name: ${{ steps.metadata.outputs.archive }}
-          asset_content_type: application/zip
+          name: tdengine-datasource-${{ steps.metadata.outputs.plugin-version }}-packages
+          path: |
+            *.zip
+            *.zip.md5
+            checksums.txt
 
-      - name: Add checksum to release
-        id: upload-checksum-asset
-        uses: actions/upload-release-asset@v1
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        with:
-          upload_url: ${{ steps.create_release.outputs.upload_url }}
-          asset_path: ./${{ steps.metadata.outputs.archive-checksum }}
-          asset_name: ${{ steps.metadata.outputs.archive-checksum }}
-          asset_content_type: text/plain
-
-      - name: Add TDinsightV3.json to release
-        id: upload-tdinsightV3-json
-        uses: actions/upload-release-asset@v1
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        with:
-          upload_url: ${{ steps.create_release.outputs.upload_url }}
-          asset_path: ./src/dashboards/TDinsightV3.json
-          asset_name: TDinsightV3.json
-          asset_content_type: text/plain
-
-      - name: Add TDinsight.sh to release
-        id: upload-tdinsight-script
-        uses: actions/upload-release-asset@v1
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        with:
-          upload_url: ${{ steps.create_release.outputs.upload_url }}
-          asset_path: ./src/dashboards/TDinsight.sh
-          asset_name: TDinsight.sh
-          asset_content_type: text/plain
   upload-to-offical-site:
     runs-on:
       group: CI
       labels: [self-hosted, Linux, X64, testing]
 
     needs: release
-    if: success()
+    if: success() && startsWith(github.ref, 'refs/tags/')
 
     steps:
       - name: Download artifact

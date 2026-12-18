@@ -125,6 +125,47 @@ or refer
 to [Build and run a Docker image with pre-installed plugins](https://grafana.com/docs/grafana/latest/installation/docker/#build-and-run-a-docker-image-with-pre-installed-plugins)
 to pre-build a custom Grafana image with the TDengine data source plugin.
 
+### Per-platform packages
+
+The default release package `tdengine-datasource-<version>.zip` contains the backend binaries of all supported
+platforms, so it is fairly large. Every release also ships one small package per platform, which only contains the
+backend binary that Grafana server needs (the frontend assets are shared):
+
+```
+tdengine-datasource-<version>-linux-amd64.zip
+tdengine-datasource-<version>-linux-arm64.zip
+tdengine-datasource-<version>-linux-arm.zip
+tdengine-datasource-<version>-darwin-amd64.zip
+tdengine-datasource-<version>-darwin-arm64.zip
+tdengine-datasource-<version>-windows-amd64.zip
+```
+
+Pick the package matching the OS and CPU arch of the machine that **runs Grafana** (not the one running your browser):
+
+| `uname -s` / `uname -m`        | package suffix  |
+| ------------------------------ | --------------- |
+| `Linux` / `x86_64`             | `linux-amd64`   |
+| `Linux` / `aarch64`            | `linux-arm64`   |
+| `Linux` / `armv7l`             | `linux-arm`     |
+| `Darwin` / `x86_64`            | `darwin-amd64`  |
+| `Darwin` / `arm64`             | `darwin-arm64`  |
+| Windows / `AMD64`              | `windows-amd64` |
+
+The `darwin-*` packages are meant for a Grafana server running on macOS (usually local development only).
+
+```bash
+GF_PLUGINS_DIR=/var/lib/grafana/plugins
+V=4.0.2
+OS=linux
+ARCH=amd64
+wget -c https://github.com/taosdata/grafanaplugin/releases/download/v$V/tdengine-datasource-$V-$OS-$ARCH.zip
+sudo -u grafana unzip -oq tdengine-datasource-$V-$OS-$ARCH.zip -d $GF_PLUGINS_DIR
+sudo -u grafana sh -c "chmod +x $GF_PLUGINS_DIR/tdengine-datasource/tdengine-datasource*"
+```
+
+All archives are checksummed: every `<package>.zip` has a matching `<package>.zip.md5`, and `checksums.txt` lists the
+sha256 of all of them.
+
 Option 4, build and install this plugin by yourself. You should follow
 the [CONTRIBUTING](https://github.com/taosdata/grafanaplugin/blob/master/CONTRIBUTING.md) steps to set up develop
 environment and build the plugin.
@@ -139,7 +180,9 @@ Then copy the `dist/` directory to Grafana plugin directory.
 sudo -u grafana rsync -rlzP dist/ /var/lib/grafana/plugins/tdengine-datasource
 ```
 
-It will also generate a zipped package named `tdengine-datasource-<version>.zip` for distribution.
+It will also generate a zipped package named `tdengine-datasource-<version>.zip` for distribution. To package only one
+platform, run `scripts/package.sh <os> <arch>`, e.g. `scripts/package.sh linux amd64` produces
+`tdengine-datasource-<version>-linux-amd64.zip`.
 
 Note that the plugin has not been published to <https://grafana.com> officially (the plugin is under review, as if you
 want to know) - that means the plugin is unsigned for public use. So if you use it in 7.x and 8.x of grafana, you should
@@ -150,7 +193,7 @@ configure in `/etc/grafana/grafana.ini` by add these lines to allow unsigned plu
 allow_loading_unsigned_plugins = tdengine-datasource
 ```
 
-Or use environment variable `GF_ALLOW_LOADING_UNSIGNED_PLUGINS=tdengine-datasource` in docker and other container-based
+Or use environment variable `GF_PLUGINS_ALLOW_LOADING_UNSIGNED_PLUGINS=tdengine-datasource` in docker and other container-based
 environments.
 
 In any particular scenario, if you need a signed plugin, please follow
