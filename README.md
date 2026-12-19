@@ -107,7 +107,19 @@ yarn build:dist
 yarn package
 ```
 
-This uses `scripts/package.sh` to copy `dist/` into a `tdengine-datasource/` staging directory and generate `tdengine-datasource-<version>.zip`.
+This uses `scripts/package.sh` to copy `dist/` into a `tdengine-datasource/` staging directory and generate `tdengine-datasource-<version>.zip`, which contains the backend binaries of all supported platforms.
+
+To create a smaller package that only carries the backend binary of one platform (the frontend assets are shared), pass the platform to the same script:
+
+```bash
+yarn build:dist
+yarn package:platform linux amd64   # -> tdengine-datasource-<version>-linux-amd64.zip
+```
+
+Supported platforms are `darwin/amd64`, `darwin/arm64`, `linux/amd64`, `linux/arm`,
+`linux/arm64` and `windows/amd64`. Set `SIGN_PLUGIN=1` to sign the packaged plugin
+(requires `GRAFANA_API_KEY` or `GRAFANA_ACCESS_POLICY_TOKEN`); the signature has to be
+created after trimming, since `MANIFEST.txt` records the checksum of every shipped file.
 
 If you need a signed package for distribution, configure the appropriate Grafana signing credentials and run:
 ```bash
