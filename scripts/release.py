@@ -48,8 +48,14 @@ update_json('src/plugin.json', 'updated', datetime.now().strftime('%Y-%m-%d'))
 
 # subprocess.run(['git', 'cliff', '-t', f'v{newv}'], stdout=subprocess.DEVNULL)
 
-subprocess.run(['git', 'config', 'user.email'], check=False) or subprocess.run(['git', 'config', 'user.email', 'github-actions@github.com'])
-subprocess.run(['git', 'config', 'user.name'], check=False) or subprocess.run(['git', 'config', 'user.name', 'GitHub Actions [bot]'])
-
-subprocess.run(['git', 'commit', '-a', '-m', f'chore(release): bump v{newv}'])
-subprocess.run(['git', 'tag', f'v{newv}'])
+# The bump has to be merged through a pull request (master is protected), and the
+# release itself is started by pushing the matching tag afterwards:
+#
+#   git tag v4.0.3 && git push origin v4.0.3
+print(f'bumped version to {newv} in package.json and src/plugin.json')
+print('next steps:')
+print('  1. add the release notes to CHANGELOG.md')
+print(f'  2. git commit -am "chore(release): prepare v{newv}" and merge it through a pull request')
+print('  3. tag the merged commit to start the release:')
+print('       git checkout master && git pull')
+print(f'       git tag v{newv} && git push origin v{newv}')
