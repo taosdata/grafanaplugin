@@ -53,12 +53,12 @@ Rule groups are provisioned via `ensureAlertGroup()` in `src/datasource.ts`: a m
   - `plugin/config.go` — TDengine column-type constants/mappings, `queryModel`, conversion helpers
   - `plugin/datasource_test.go` — backend unit tests (Go `testing` + `stretchr/testify`)
 - `.config/` — **auto-generated Grafana scaffolding** (webpack, jest, tsconfig, eslint, prettier, Dockerfile). Do **not** edit files here; extend via the root config files (`.eslintrc`, `.prettierrc.js`, `jest.config.js`, `tsconfig.json`).
-- `scripts/` — `package.sh` (zip packaging), `release.sh` / `release.py` (version bump + release), `data-generation/`
+- `scripts/` — `package.sh` (zip packaging), `release.sh` / `release.py` (version bump), `data-generation/`
 - `webhook/` — standalone example Go webhook server (receives Grafana alert notifications on `:9010/sms`), separate `go.mod`
 - `examples/` — demo docker-compose stacks for telegraf / collectd / statsd writing into TDengine
 - `grafana/` — `grafana.ini` and provisioning for the docker stack
 - `assets/` — images used by README/docs
-- `.github/workflows/` — CI (`ci.yaml`), release workflows, `trivy-scan.yml`
+- `.github/workflows/` — CI (`ci.yaml`), the tag-triggered release (`release.yaml`), `trivy-scan.yml`
 
 ## Build and test commands
 
@@ -110,6 +110,9 @@ There are jest unit tests in `src/datasource.test.ts`, `src/module.test.ts`, `sr
 ## Packaging and release
 
 - `yarn build:dist && yarn package` produces `tdengine-datasource-<version>.zip` (version read from `src/plugin.json` via `jq`) with the backend binaries of all supported platforms; `scripts/package.sh <os> <arch>` produces the small per-platform variant `tdengine-datasource-<version>-<os>-<arch>.zip` (`darwin/amd64`, `darwin/arm64`, `linux/amd64`, `linux/arm`, `linux/arm64`, `windows/amd64`). `SIGN_PLUGIN=1` signs the staged directory before zipping — the signature must be produced after trimming, since `MANIFEST.txt` hashes every shipped file. `.github/workflows/release.yaml` signs and packages both variants and uploads them all to the GitHub release (only the full package goes to the official site).
-- `scripts/release.sh <version>` bumps the version in `package.json` and `src/plugin.json` and refreshes the `updated` date; release workflows (`.github/workflows/release*.yaml`) automate release PRs and publishing.
+- `scripts/release.sh <version>` (and `scripts/release.py`) bumps the version in `package.json` and `src/plugin.json` and refreshes the `updated` date; it does not commit or tag. Releasing is a two-step manual process, because `master` is protected (`branch-protection-and-pr-review` ruleset: 1 approval + code owner review, no bypass actors) and no bot can push to it:
+  1. bump + add the `CHANGELOG.md` entry and merge it through a normal pull request;
+  2. tag the merged commit and push the tag — `git tag v<version> && git push origin v<version>` (lightweight tags, no tag protection rules).
+  `.github/workflows/release.yaml` runs on the tag, verifies that the tag matches `src/plugin.json` (`Check package version`), builds, signs and packages, and publishes the GitHub release. There is no release-PR automation: the former `release-pr.yaml` / `release-pr-merged.yaml` workflows were removed (their job required the retired `ubuntu-20.04` runner, pushed to the wrong ref and could not push to protected `master` anyway).
 - `install.sh` installs the plugin into a local Grafana (plugins dir `/var/lib/grafana/plugins` by default, configurable via env vars); `INSTALLATION.md` has full install instructions.
 - `docker-compose.yaml` is for local development (single Grafana container mounting `./dist`). The README "Docker Stack" section and `grafana/` provisioning support a fuller Grafana + AlertManager + webhook demo using `webhook/`.
