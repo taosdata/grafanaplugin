@@ -85,7 +85,7 @@
     "react": "18.2.0",
     "react-dom": "18.2.0",
     "tslib": "2.5.3",
-    "axios": "1.20.0"
+    "axios": "1.21.0"
   },
   "resolutions": {
     "@babel/core": "7.29.6",
@@ -117,7 +117,7 @@
     "path-to-regexp": "8.4.0",
     "picomatch": "4.0.4",
     "postcss": "8.5.23",
-    "postcss-selector-parser": "7.1.6",
+    "postcss-selector-parser": "7.1.8",
     "prismjs": "1.30.0",
     "qs": "6.16.1",
     "react-router": "7.18.5",
