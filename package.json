@@ -136,7 +136,7 @@
     "cosmiconfig/yaml": "1.10.3",
     "@grafana/plugin-e2e/yaml": "2.8.3",
     "@hono/node-server": "2.1.6",
-    "hono": "4.13.16",
+    "hono": "4.13.26",
     "@humanfs/node": "0.16.8",
     "@opentelemetry/core": "2.8.0",
     "websocket-driver": "0.8.3",
