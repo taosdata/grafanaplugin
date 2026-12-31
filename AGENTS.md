@@ -62,7 +62,7 @@ Rule groups are provisioned via `ensureAlertGroup()` in `src/datasource.ts`: a m
 
 ## Build and test commands
 
-Prerequisites: **Node.js >= 22**, **Yarn 1.22.4** (`packageManager` field), **Go 1.26+** (go.mod targets 1.26 — required by `golang.org/x/net` v0.60.0; CI uses 1.26), plus `jq` and `zip` for packaging.
+Prerequisites: **Node.js >= 22**, **Yarn 1.22.4** (`packageManager` field), **Go 1.26+** (go.mod targets 1.26 — required by `golang.org/x/net` v0.64.0; CI uses 1.26), plus `jq` and `zip` for packaging.
 
 ```bash
 yarn install --frozen-lockfile   # frontend deps
@@ -83,6 +83,7 @@ yarn lint                        # eslint (use yarn lint:fix to auto-fix)
 yarn server                      # docker compose up --build: Grafana 11.3.0 container
                                  # mounting ./dist as the plugin (unsigned plugin allowed)
 yarn package                     # scripts/package.sh: dist/ -> tdengine-datasource-<version>.zip
+yarn package:platform linux amd64  # single-platform zip (all platforms: see scripts/package.sh)
 yarn build:all                   # build + sign (@grafana/sign-plugin) + package
 ```
 
@@ -108,7 +109,7 @@ There are jest unit tests in `src/datasource.test.ts`, `src/module.test.ts`, `sr
 
 ## Packaging and release
 
-- `yarn build:dist && yarn package` produces `tdengine-datasource-<version>.zip` (version read from `src/plugin.json` via `jq`).
+- `yarn build:dist && yarn package` produces `tdengine-datasource-<version>.zip` (version read from `src/plugin.json` via `jq`) with the backend binaries of all supported platforms; `scripts/package.sh <os> <arch>` produces the small per-platform variant `tdengine-datasource-<version>-<os>-<arch>.zip` (`darwin/amd64`, `darwin/arm64`, `linux/amd64`, `linux/arm`, `linux/arm64`, `windows/amd64`). `SIGN_PLUGIN=1` signs the staged directory before zipping — the signature must be produced after trimming, since `MANIFEST.txt` hashes every shipped file. `.github/workflows/release.yaml` signs and packages both variants and uploads them all to the GitHub release (only the full package goes to the official site).
 - `scripts/release.sh <version>` bumps the version in `package.json` and `src/plugin.json` and refreshes the `updated` date; release workflows (`.github/workflows/release*.yaml`) automate release PRs and publishing.
 - `install.sh` installs the plugin into a local Grafana (plugins dir `/var/lib/grafana/plugins` by default, configurable via env vars); `INSTALLATION.md` has full install instructions.
 - `docker-compose.yaml` is for local development (single Grafana container mounting `./dist`). The README "Docker Stack" section and `grafana/` provisioning support a fuller Grafana + AlertManager + webhook demo using `webhook/`.

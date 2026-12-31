@@ -90,8 +90,8 @@
         "path": "img/howto-add-datasource.jpg"
       }
     ],
-    "version": "4.0.2",
-    "updated": "2026-08-24"
+    "version": "4.0.3",
+    "updated": "2026-12-21"
   },
   "dependencies": {
     "grafanaDependency": ">=8.0.0",

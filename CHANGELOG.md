@@ -2,6 +2,28 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.0.3] - 2026-12-19
+
+### Features
+
+- Releases now publish one small package per platform next to the all-platform archive: `tdengine-datasource-<version>-<os>-<arch>.zip` for `darwin/amd64`, `darwin/arm64`, `linux/amd64`, `linux/arm`, `linux/arm64` and `windows/amd64`. A platform package only carries the backend binary the platform needs (about 9 MB instead of 53 MB), is signed on its own, and comes with an md5 sidecar; `checksums.txt` lists the sha256 of every archive.
+- Added `scripts/package.sh <os> <arch>` (`yarn package:platform <os> <arch>`) to build a single-platform package locally, and `SIGN_PLUGIN=1` to sign it.
+- taosX dashboard: added a `Resource Governor` row with the `Resource RSS`, `Resource Brake Paused` and `Max-pause Releases per Interval` panels.
+
+### Bug Fixes
+
+- Fixed plugin signing in CI: the workflows run on Node.js 24 and `@grafana/sign-plugin` is pinned to 4.0.0, which requires Node.js >= 24.5.
+- Fixed the unsigned-plugin environment variable name in the installation docs (`GF_PLUGINS_ALLOW_LOADING_UNSIGNED_PLUGINS`).
+
+### Security
+
+- Upgraded `golang.org/x/net` to v0.64.0 (CVE-2026-97044, CVE-2026-97047) and `protobufjs` to 7.6.6 (CVE-2026-137194) to clear the Trivy findings.
+- Upgraded vulnerable npm and Go dependencies: zod 4.6.6, postcss-selector-parser 7.1.6, dompurify 3.5.0, minimatch 11.0.7, react-router 7.18.5, lodash 4.18.1, serialize-javascript 7.1.3, qs 6.16.1, follow-redirects 1.16.2, terser 5.51.3, glob 14.0.6, cross-spawn 7.1.0, hono 4.13.16, @hono/node-server 2.1.3, i18next 26.3.4, go.opentelemetry.io/otel/sdk 1.47.0, github.com/klauspost/compress 1.20.2.
+
+### Notes
+
+- All source files now carry the AGPL-3.0-or-later copyright header.
+
 ## [4.0.2] - 2026-08-24
 
 ### Features
